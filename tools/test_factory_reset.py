@@ -18,13 +18,27 @@ static uint8_t storage[WL_VIRTUAL_SIZE];
 static unsigned erases, writes, fail_write;
 static bool fail_erase;
 static jmp_buf fatal;
+// On target this is an absolute linker symbol; the stubs check its address.
+const uint8_t _factory_reset_marker_offset = 0;
+static uint32_t image_marker;
 
 void board_error_handler(void) { longjmp(fatal, 1); }
 bool migration_try_migrate(void) { return false; }
 
-bool wear_leveling_read(uint32_t addr, void *buf, uint32_t len) {
-  assert(addr + len <= sizeof(wl_cache));
-  memcpy(buf, wl_cache + addr, len);
+bool flash_read(uint32_t addr, void *buf, uint32_t len) {
+  assert(addr == (uint32_t)(uintptr_t)&_factory_reset_marker_offset && len == 1);
+  memcpy(buf, &image_marker, sizeof(image_marker));
+  return true;
+}
+bool flash_write(uint32_t addr, const void *buf, uint32_t len) {
+  assert(addr == (uint32_t)(uintptr_t)&_factory_reset_marker_offset && len == 1);
+  assert(*(const uint32_t *)buf == 0);
+  writes++;
+  if (writes == fail_write) {
+    image_marker &= 0xffff0000; // Interrupted completion write.
+    return false;
+  }
+  image_marker = 0;
   return true;
 }
 bool wear_leveling_write(uint32_t addr, const void *buf, uint32_t len) {
@@ -52,6 +66,7 @@ static void reboot(void) {
   eeconfig_init();
 }
 static void seed_old_settings(int fill) {
+  image_marker = 0x46525354; // Newly programmed firmware image.
   memset(storage, fill, sizeof(storage));
   erases = writes = fail_write = 0;
   fail_erase = false;
@@ -65,6 +80,11 @@ static void seed_old_settings(int fill) {
   assert(EECONFIG_WRITE(bottom_out_threshold[0], &threshold));
   const uint8_t keycode = 42;
   assert(EECONFIG_WRITE(profiles[0].keymap[0][0], &keycode));
+  // Even the previous factory build's stored completion marker must not block
+  // the new firmware's first-boot reset.
+  const uint32_t old_marker[] = {0x4E425231, 0xB1BDADCE};
+  assert(wear_leveling_write(WL_VIRTUAL_SIZE - sizeof(old_marker),
+                            old_marker, sizeof(old_marker)));
   writes = 0;
 }
 static void assert_defaults(void) {
@@ -100,11 +120,20 @@ int main(void) {
       assert(eeconfig->profiles[0].keymap[0][0] == 99);
       assert(erases == 1 && writes == saved_writes);
     }
+    // Reflash only the firmware, keeping the muted settings and custom keymap.
+    image_marker = 0x46525354;
+    reboot();
+    assert(eeconfig->options.profile_tones_disabled);
+    assert(factory_reset_once());
+    assert_defaults();
+    assert(erases == 2);
+    reboot();
+    assert(!factory_reset_once());
     // A user-requested configuration reset does not rearm the factory reset.
     assert(eeconfig_reset());
     reboot();
     assert(!factory_reset_once());
-    assert(erases == 1);
+    assert(erases == 2);
   }
 
   seed_old_settings(0xff);
@@ -135,7 +164,7 @@ int main(void) {
     reboot();
     assert(!factory_reset_once());
   }
-  puts("First reset, 100 later boots, saved settings, manual reset and storage failure recovery passed");
+  puts("First reset, muted reflash without settings erase, 100 later boots and storage failure recovery passed");
   return 0;
 }
 """
@@ -159,7 +188,12 @@ def main():
                 f"#define {key} {value}" for key, value in defines.items()
             ) + "\n")
             (work / "hardware").mkdir()
-            (work / "hardware/hardware.h").write_text("void board_error_handler(void);\n")
+            (work / "hardware/hardware.h").write_text(
+                "#include <stdint.h>\n#include <stdbool.h>\n"
+                "void board_error_handler(void);\n"
+                "bool flash_read(uint32_t, void *, uint32_t);\n"
+                "bool flash_write(uint32_t, const void *, uint32_t);\n"
+            )
             (work / "test.c").write_text(TEST_SOURCE)
             subprocess.run([
                 "cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror",

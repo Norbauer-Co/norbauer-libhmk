@@ -63,6 +63,17 @@ SECTIONS
     . = ALIGN(4);
   } >FLASH
 
+  /* Reflashing the image rearms its one-time settings reset. */
+  .factory_reset_marker :
+  {
+    . = ALIGN(4);
+    _factory_reset_marker = .;
+    LONG(0x46525354);
+  } >FLASH
+  _factory_reset_marker_offset = ABSOLUTE(_factory_reset_marker - ORIGIN(FLASH));
+  ASSERT(_factory_reset_marker_offset < 16K,
+         "Factory reset marker must be in the first flash sector")
+
   /* The program code and other data into "FLASH" Rom type memory */
   .text :
   {

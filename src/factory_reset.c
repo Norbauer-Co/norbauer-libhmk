@@ -3,27 +3,26 @@
 #include "eeconfig.h"
 #include "hardware/hardware.h"
 
-// Factory-build marker in unused virtual storage, outside the upstream config.
-// Ordinary settings writes and configuration resets leave this marker intact.
-static const uint32_t factory_reset_done[] = {0x4E425231, 0xB1BDADCE};
-#define FACTORY_RESET_MARKER_ADDR (WL_VIRTUAL_SIZE - sizeof(factory_reset_done))
-
-_Static_assert(sizeof(eeconfig_t) <= FACTORY_RESET_MARKER_ADDR,
-               "Factory marker must not overlap keyboard configuration");
+// The linker reserves a word in the firmware's first flash sector and exports
+// its flash-relative offset as an absolute symbol. Reprogramming the firmware
+// restores the pending value even when the settings flash is preserved.
+extern const uint8_t _factory_reset_marker_offset;
 
 bool factory_reset_once(void) {
-  uint32_t marker[2];
-  if (!wear_leveling_read(FACTORY_RESET_MARKER_ADDR, marker, sizeof(marker)))
+  const uint32_t marker_addr =
+      (uint32_t)(uintptr_t)&_factory_reset_marker_offset;
+  uint32_t marker;
+  if (!flash_read(marker_addr, &marker, 1))
     board_error_handler();
 
-  if (memcmp(marker, factory_reset_done, sizeof(marker)) == 0)
+  if (marker == 0)
     return false;
 
-  // Erase only persistent settings; the running firmware and ROM are untouched.
-  // Write the completion marker last so an interrupted reset can be retried.
+  // Erase settings only. Program the reserved marker to zero after all defaults
+  // are saved; this needs no erase of the firmware sector while it is running.
+  const uint32_t done = 0;
   if (!wear_leveling_erase() || !eeconfig_reset() ||
-      !wear_leveling_write(FACTORY_RESET_MARKER_ADDR, factory_reset_done,
-                           sizeof(factory_reset_done)))
+      !flash_write(marker_addr, &done, 1))
     board_error_handler();
 
   return true;
