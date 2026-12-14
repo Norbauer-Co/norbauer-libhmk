@@ -18,6 +18,7 @@
 #include "crc32.h"
 #include "deferred_actions.h"
 #include "eeconfig.h"
+#include "factory_reset.h"
 #include "hardware/hardware.h"
 #include "hid.h"
 #include "layout.h"
@@ -108,10 +109,13 @@ int main(void) {
   // Initialize the persistent configuration
   wear_leveling_init();
   eeconfig_init();
+  const bool first_factory_boot = factory_reset_once();
 
   // Initialize the core modules
   analog_init();
-  startup_handle_profile_tone_setting();
+  // Do not let an uncalibrated Esc reading mute the first factory startup tone.
+  if (!first_factory_boot)
+    startup_handle_profile_tone_setting();
   matrix_init();
   hid_init();
   deferred_action_init();
