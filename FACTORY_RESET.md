@@ -22,6 +22,12 @@ an incomplete marker causes the reset to be retried on the next boot.
 
 Later boots preserve settings and use the normal startup behavior, including
 the Esc tone toggle. A configurator factory reset does not clear the marker.
+
+On Seneca and Cato, normal startup waits 50 ms after ADC initialization, then
+requires all 20 Esc readings, spaced 1 ms apart, to be at least 2400 ADC counts
+before toggling the saved sound preference. This does not change the ADC
+acquisition time or the delay between multiplexer channels.
+
 Reflashing this same build restores the pending marker and rearms the reset even
 when all old settings are retained. The old factory build's marker in settings
 storage is ignored. Ordinary automatic sector erase/programming must remain
@@ -63,6 +69,7 @@ Validation:
 
 ```sh
 python3 tools/test_factory_reset.py
+python3 tools/test_startup_tones.py
 python3 tools/test_macros.py
 ```
 

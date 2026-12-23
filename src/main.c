@@ -32,8 +32,8 @@
 #define STARTUP_HOLD_CHECK_DELAY_MS 1
 #define STARTUP_HOLD_REQUIRED_SAMPLES STARTUP_HOLD_CHECK_SAMPLES
 #define STARTUP_RELEASE_STABLE_DELAY_MS 20
-#define STARTUP_ADC_WARMUP_TIMEOUT_MS 50
-#define STARTUP_HOLD_THRESHOLD 2200
+#define STARTUP_ADC_SETTLE_DELAY_MS 50
+#define STARTUP_HOLD_THRESHOLD 2400
 
 static bool startup_is_setting_key_pressed(void) {
   const uint16_t adc = analog_read(STARTUP_SETTING_KEY);
@@ -46,12 +46,9 @@ static bool startup_is_setting_key_pressed(void) {
 }
 
 static void startup_handle_profile_tone_setting(void) {
-  // Let DMA ADC values settle after analog init.
-  for (uint8_t i = 0; i < STARTUP_ADC_WARMUP_TIMEOUT_MS; i++) {
-    if (analog_read(STARTUP_SETTING_KEY) != 0)
-      break;
-    timer_delay(1);
-  }
+  // A nonzero ADC sample does not mean the sensors and buffer have settled.
+  // Always wait before checking the startup gesture.
+  timer_delay(STARTUP_ADC_SETTLE_DELAY_MS);
 
   uint8_t pressed_samples = 0;
   for (uint8_t i = 0; i < STARTUP_HOLD_CHECK_SAMPLES; i++) {
