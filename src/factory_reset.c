@@ -1,7 +1,15 @@
 #include "factory_reset.h"
 
+#if defined(FACTORY_RESET_ON_FLASH) && FACTORY_RESET_ON_FLASH
+
 #include "eeconfig.h"
 #include "hardware/hardware.h"
+
+// Embedded builds supply the marker; host tests simulate flash separately.
+#if defined(__arm__)
+__attribute__((section(".factory_reset_marker"), used))
+static const uint32_t factory_reset_pending = 0x46525354;
+#endif
 
 // The linker reserves a word in the firmware's first flash sector and exports
 // its flash-relative offset as an absolute symbol. Reprogramming the firmware
@@ -27,3 +35,5 @@ bool factory_reset_once(void) {
 
   return true;
 }
+
+#endif

@@ -59,6 +59,11 @@ This repository contains libraries for building a Hall-effect keyboard firmware.
 
 6. Flash the firmware to your keyboard using your preferred method (e.g., DFU, ISP). If your keyboard has a DFU bootloader, you can set `upload_protocol = dfu` in `platformio.ini` and use the command `pio run --target upload` or the PlatformIO IDE's "Upload" option while the keyboard is in DFU mode. If your browser supports WebUSB, you can also use [WebUSB DFU](https://devanlai.github.io/webdfu/dfu-util/) (Recommended method).
 
+For Seneca and Cato, factory builds can explicitly enable a one-time settings
+reset with `python setup.py -k <YOUR_KEYBOARD> --factory`. This option is
+**disabled by default**. See [factory build instructions](FACTORY_RESET.md) for
+the behavior and how to return to a normal build.
+
 ## Development
 
 The development branch is `dev`, which contains the latest features and bug fixes. The corresponding `dev` branch of [hmkconf](https://github.com/peppapighs/hmkconf/tree/dev) deployed at [https://dev.hmkconf.com](https://dev.hmkconf.com) is required to configure the `dev` branch of the firmware. To contribute, please create a pull request against the `dev` branch.

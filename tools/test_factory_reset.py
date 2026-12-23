@@ -197,6 +197,7 @@ def main():
             (work / "test.c").write_text(TEST_SOURCE)
             subprocess.run([
                 "cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror",
+                "-DFACTORY_RESET_ON_FLASH=1",
                 "-I", str(work), "-I", str(root / "include"),
                 str(work / "test.c"), str(root / "src/eeconfig.c"),
                 str(root / "src/factory_reset.c"), "-o", str(work / "test"),

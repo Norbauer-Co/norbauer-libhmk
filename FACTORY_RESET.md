@@ -1,6 +1,11 @@
-# One-time factory reset build
+# Optional factory reset build
 
-This special branch resets all persistent keyboard configuration on its first
+Factory reset is disabled by default. Enable it explicitly with
+`python setup.py -k seneca --factory` (or `-k cato --factory`). This adds
+`FACTORY_RESET_ON_FLASH=1` to the generated build flags. Normal builds omit both
+the reset implementation and its flash marker.
+
+A factory build resets all persistent keyboard configuration on its first
 successful boot after each firmware programming operation: keymaps, macros,
 calibration, profiles and global options. No separate full-chip erase is needed.
 Profile 0 is selected and profile tones are enabled. The startup Esc mute gesture
@@ -32,15 +37,27 @@ Verify the uploaded image before starting it. After the first boot, its reserved
 marker word intentionally differs from the file, so a later whole-image binary
 comparison will show that word changed.
 
-Build each board and copy its output before switching environments:
+Normal build (the default):
 
 ```sh
-/Users/yiayia01/.platformio/penv/bin/python setup.py -k seneca
-/Users/yiayia01/.platformio/penv/bin/pio run -e seneca
-
-/Users/yiayia01/.platformio/penv/bin/python setup.py -k cato
-/Users/yiayia01/.platformio/penv/bin/pio run -e cato
+python setup.py -k seneca
+pio run -e seneca
 ```
+
+Factory build:
+
+```sh
+python setup.py -k seneca --factory
+pio run -e seneca
+```
+
+Replace `seneca` with `cato` in both commands to build Cato. Other keyboards
+reject `--factory`. Copy `.pio/build/<keyboard>/firmware.bin` before switching
+environments. The generated `platformio.ini` retains the selected mode until
+setup runs again: rerun setup **without** `--factory` to return to normal builds.
+On this development machine, Python and PlatformIO are available at
+`/Users/yiayia01/.platformio/penv/bin/python` and
+`/Users/yiayia01/.platformio/penv/bin/pio` respectively.
 
 Validation:
 
