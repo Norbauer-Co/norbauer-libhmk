@@ -19,12 +19,20 @@ if __name__ == "__main__":
     parser.add_argument(
         "--keyboard", "-k", choices=keyboards, required=True, help="Select a keyboard"
     )
+    parser.add_argument(
+        "--factory", action="store_true",
+        help="Reset saved settings once after each flash (Seneca/Cato only)",
+    )
     args = parser.parse_args()
+    if args.factory and args.keyboard not in ("seneca", "cato"):
+        parser.error("--factory is supported only for Seneca and Cato")
 
     keyboard: str = args.keyboard
     driver = utils.get_driver(keyboard)
 
     build_flags = ["${env.build_flags}"]
+    if args.factory:
+        build_flags.append("-DFACTORY_RESET_ON_FLASH=1")
     build_src_flags = [
         "${env.build_src_flags}",
         "-Werror",

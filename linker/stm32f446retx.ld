@@ -63,6 +63,17 @@ SECTIONS
     . = ALIGN(4);
   } >FLASH
 
+  /* Empty in normal builds; factory builds supply one marker word. */
+  .factory_reset_marker :
+  {
+    . = ALIGN(4);
+    KEEP(*(.factory_reset_marker))
+  } >FLASH
+  PROVIDE(_factory_reset_marker_offset = ABSOLUTE(ADDR(.factory_reset_marker) - ORIGIN(FLASH)));
+  ASSERT(SIZEOF(.factory_reset_marker) == 0 ||
+         ADDR(.factory_reset_marker) + SIZEOF(.factory_reset_marker) <= ORIGIN(FLASH) + 16K,
+         "Factory reset marker must be in the first flash sector")
+
   /* The program code and other data into "FLASH" Rom type memory */
   .text :
   {

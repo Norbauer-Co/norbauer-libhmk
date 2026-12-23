@@ -18,6 +18,7 @@
 #include "crc32.h"
 #include "deferred_actions.h"
 #include "eeconfig.h"
+#include "factory_reset.h"
 #include "hardware/hardware.h"
 #include "hid.h"
 #include "layout.h"
@@ -29,7 +30,7 @@
 #define STARTUP_SETTING_KEY 0
 #define STARTUP_HOLD_CHECK_SAMPLES 20
 #define STARTUP_HOLD_CHECK_DELAY_MS 1
-#define STARTUP_HOLD_REQUIRED_SAMPLES 32
+#define STARTUP_HOLD_REQUIRED_SAMPLES STARTUP_HOLD_CHECK_SAMPLES
 #define STARTUP_RELEASE_STABLE_DELAY_MS 20
 #define STARTUP_ADC_WARMUP_TIMEOUT_MS 50
 #define STARTUP_HOLD_THRESHOLD 2200
@@ -108,10 +109,13 @@ int main(void) {
   // Initialize the persistent configuration
   wear_leveling_init();
   eeconfig_init();
+  const bool first_factory_boot = factory_reset_once();
 
   // Initialize the core modules
   analog_init();
-  startup_handle_profile_tone_setting();
+  // Do not let an uncalibrated Esc reading mute the first factory startup tone.
+  if (!first_factory_boot)
+    startup_handle_profile_tone_setting();
   matrix_init();
   hid_init();
   deferred_action_init();
@@ -127,6 +131,7 @@ int main(void) {
   while (1) {
     tud_task();
 
+    command_task();
     analog_task();
     matrix_scan();
     layout_task();
